@@ -40,20 +40,6 @@ python -m http.server 8000
 
 Opening `index.html` directly also works in most browsers.
 
-## Deploy to GitHub Pages
-
-1. Create a new repository on GitHub (for example, `portfolio`, or `mintu-miah.github.io` to make it your main site).
-2. Push this folder:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit"
-   git branch -M main
-   git remote add origin https://github.com/mintu-miah/<repo-name>.git
-   git push -u origin main
-   ```
-3. On GitHub, go to **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, then `main` and `/ (root)`, and save.
-
 ## Project structure
 
 ```
