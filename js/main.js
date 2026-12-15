@@ -30,7 +30,7 @@
     ['research', 'projects'], ['projects', 'experience'], ['research', 'skills']
   ];
   var PAD_R = 6.0;              // node platform radius
-  var RING_R = 3.3;             // autopilot path radius around a chip
+  var RING_R = 4.4;             // autopilot path radius around a chip
   var ARRIVE_D = 8.3;           // parking distance from a node centre
   var BOARD = { hx: 70, hz: 74, cz: -12 };
   var BOUNCE = { x: -10, z: 32, r: 2.6 };
@@ -639,7 +639,8 @@
     /* car visuals */
     var car = new THREE.Group();
     (function () {
-      var paint = new THREE.MeshStandardMaterial({ color: 0xe6ebee, roughness: 0.3, metalness: 0.55 });
+      var paint = new THREE.MeshStandardMaterial({ color: 0xe6ebee, roughness: 0.3, metalness: 0.55, emissive: 0x000000 });
+      car.userData.paint = paint;
       var dark = new THREE.MeshStandardMaterial({ color: 0x0d1b1f, roughness: 0.5, metalness: 0.3 });
       var glass = new THREE.MeshStandardMaterial({ color: 0x14343a, roughness: 0.1, metalness: 0.6, emissive: 0x06262c, emissiveIntensity: 0.6 });
       var copper = new THREE.MeshBasicMaterial({ color: 0xffb454 });
@@ -699,7 +700,7 @@
         var tip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), bandMat); tip.position.set(0.25, 1.0, -0.1); g.add(tip);
         scene.add(g);
         var body = new CANNON.Body({ mass: 25, material: M.bot, fixedRotation: true, linearDamping: 0.1 });
-        body.addShape(new CANNON.Sphere(0.62)); body.allowSleep = false;
+        body.addShape(new CANNON.Sphere(0.62)); body.allowSleep = false; body.isBot = true;
         var sp = randomClearPoint();
         body.position.set(sp.x, 1, sp.z);
         world.addBody(body);
@@ -710,7 +711,7 @@
             var rel = Math.hypot(chassis.velocity.x - b.body.velocity.x, chassis.velocity.z - b.body.velocity.z);
             if (rel > 3) {
               b.panic = 2.2; b.flash = 0.7;
-              sparks.emit(b.body.position.x, b.body.position.y + 0.4, b.body.position.z, 18, 6, 6);
+              crashFx.hit(b.body.position.x, b.body.position.y + 0.4, b.body.position.z, rel + 2, 'bot', b.body);
               sfx.chirp();
             }
           });
@@ -838,9 +839,63 @@
         resume: function () { if (ctx && ctx.state === 'suspended') ctx.resume(); }
       };
     })();
+    /* ---------- crashes: one effect for anything the car hits ---------- */
+    var crashFx = (function () {
+      var c = document.createElement('canvas'); c.width = c.height = 128;
+      var g = c.getContext('2d');
+      g.strokeStyle = '#ffffff'; g.lineWidth = 10; g.beginPath(); g.arc(64, 64, 52, 0, TAU); g.stroke();
+      var tex = new THREE.CanvasTexture(c), pool = [];
+      for (var i = 0; i < 6; i++) {
+        var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xffc27a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+        sp.visible = false; scene.add(sp); pool.push({ s: sp, t: 1, max: 1 });
+      }
+      var next = 0, cool = 0, clock = 0, recent = [];
+      return {
+        count: 0,
+        /* src: the body that was hit, so one crash is reported once */
+        hit: function (x, y, z, v, kind, src) {
+          if (cool > 0) return;
+          for (var j = 0; j < recent.length; j++) {
+            if (recent[j].src === src && clock - recent[j].t < 0.7 && v < recent[j].v * 1.6) return;
+          }
+          recent.push({ src: src, t: clock, v: v }); if (recent.length > 8) recent.shift();
+          cool = 0.08;
+          this.count++;
+          var k = Math.min(1, v / 14);
+          sparks.emit(x, y, z, 10 + Math.round(k * 34), 4 + k * 8, 3 + k * 6);
+          var r = pool[next]; next = (next + 1) % pool.length;
+          r.s.position.set(x, y, z); r.t = 0; r.max = 1.4 + k * 3.2; r.s.visible = true;
+          r.s.material.color.setHex(kind === 'bot' ? 0xff5468 : 0xffc27a);
+          camShake = Math.min(1, camShake + 0.12 + k * 0.5);
+          carFlash = Math.max(carFlash, 0.25 + k * 0.35);
+          sfx.thud(v);                                  /* the original impact sound */
+        },
+        update: function (dt) {
+          cool = Math.max(0, cool - dt); clock += dt;
+          for (var i = 0; i < pool.length; i++) {
+            var r = pool[i]; if (!r.s.visible) continue;
+            r.t += dt / 0.38;
+            if (r.t >= 1) { r.s.visible = false; continue; }
+            var e = 1 - Math.pow(1 - r.t, 3);
+            r.s.scale.setScalar(0.3 + e * r.max); r.s.material.opacity = 0.9 * (1 - r.t);
+          }
+        }
+      };
+    })();
+    var carFlash = 0;
     chassis.addEventListener('collide', function (e) {
+      var o = e.body; if (!o) return;
+      if (o.isBot) return;                                     /* bots report their own hits */
       var v = e.contact && e.contact.getImpactVelocityAlongNormal ? Math.abs(e.contact.getImpactVelocityAlongNormal()) : 0;
-      if (v > 4 && e.body.mass === 0) { sfx.thud(v); camShake = Math.min(1, camShake + v * 0.04); }
+      if (o.mass === 0 && Math.abs(e.contact.ni.y) > 0.8) {
+        /* ground and ramp decks: only real slams count, the landing code handles those */
+        return;
+      }
+      var dyn = o.mass > 0;
+      if (v < (dyn ? 2.2 : 3)) return;
+      /* contact point in world space */
+      var ct = e.contact, bi = ct.bi, ri = ct.ri;
+      crashFx.hit(bi.position.x + ri.x, bi.position.y + ri.y + 0.2, bi.position.z + ri.z, v, dyn ? 'block' : 'wall', o);
     });
 
     /* ============================================================
@@ -999,19 +1054,17 @@
     $('panel-close').addEventListener('click', function () { closePanel(); });
     $('panel-prev').addEventListener('click', function () { stepPanel(-1); });
     $('panel-next').addEventListener('click', function () { stepPanel(1); });
-    /* "Drive to next" — close the panel and let the autopilot take you there */
+    /* "Drive to next": show the next section now and drive there behind the panel */
     $('panel-next-stop').addEventListener('click', function () {
-      var cur = panelId || 'about';
-      var id = NODE_DEFS[(defById[cur].index + 1) % NODE_DEFS.length].id;
-      closePanel(true);
-      apStart(id, true);
+      stepPanel(1);
     });
 
     function doInteract() {
       if (panelOpen) { closePanel(); return; }
       var near = nearestNode(); if (near) openPanel(near);
     }
-    function startTour() { closePanel(true); apStart('about', true); }
+    /* the tour shows each section straight away and drives there behind the panel */
+    function startTour() { openPanel('about'); apStart('about', false); }
 
     var qnMenu = $('quicknav-menu'), qnBtn = $('quicknav-btn'), qnOpen = false;
     NODE_DEFS.forEach(function (def, i) {
@@ -1119,7 +1172,7 @@
        follow the ring, leave towards exitAng — or park on the ring (exitAng null). */
     function ringPlan(A, theta, exitAng, enter, facing, wps) {
       var c = A.def.pos, off = enter ? 0.6 : 0.45, dir, delta;
-      if (exitAng === null) { dir = facing || 1; delta = dir * 1.3; }
+      if (exitAng === null) { dir = facing || 1; delta = dir * 0.75; }
       else {
         var raw = wrapAngle(exitAng - theta);
         if (!enter) {
@@ -1214,10 +1267,19 @@
       if (ap.t > 45) { var fin = ap.wps[ap.wps.length - 1]; ap.i = ap.wps.length - 1; apWarp(fin); return { throttle: 0, steer: 0, brake: 1 }; }
 
       var nextWp = ap.wps[ap.i + 1];
-      var target = wp.final ? Math.min(13, 1.5 + dist * 1.3) : 14;
-      if (wp.ring || wp.slow || (nextWp && nextWp.ring)) target = Math.min(target, wp.ring ? 3.6 : 3.6 + dist * 0.6);
-      if (Math.abs(diff) > 0.5) target = Math.min(target, 6);
-      if (Math.abs(diff) > 1.2) target = Math.min(target, 3.5);
+      /* cruise flat out on straights, and brake ahead of whatever comes next */
+      var target = wp.final ? Math.min(15, 2 + dist * 1.6) : 26;
+      if (nextWp && !wp.final) {
+        var tx = nextWp.x - wp.x, tz = nextWp.z - wp.z;
+        var turn = Math.abs(wrapAngle(Math.atan2(tx, tz) - Math.atan2(dx, dz)));
+        var corner = nextWp.ring ? 7 : turn > 1.2 ? 6 : turn > 0.6 ? 10 : turn > 0.3 ? 15 : 26;
+        target = Math.min(target, corner + dist * 1.1);
+      }
+      if (wp.ring) target = Math.min(target, 7);
+      if (wp.slow) target = Math.min(target, 8 + dist * 1.1);
+      if (Math.abs(diff) > 0.35) target = Math.min(target, 12);
+      if (Math.abs(diff) > 0.7) target = Math.min(target, 7);
+      if (Math.abs(diff) > 1.2) target = Math.min(target, 4);
       /* target behind us: back up while turning (a three-point turn) */
       if (ap.rev) { if (Math.abs(diff) < 1.0 || ap.revT > 2.5) ap.rev = false; }
       else if (Math.abs(diff) > 2.0 && dist > 3 && Math.abs(v) < 4) { ap.rev = true; ap.revT = 0; }
@@ -1226,7 +1288,8 @@
         return { throttle: v > 0.5 ? 0 : -0.7, steer: diff > 0 ? -1 : 1, brake: v > 0.5 ? 1 : 0 };
       }
       var throttle = clamp((target - v) * 0.35, -1, 1);
-      return { throttle: throttle, steer: clamp(diff * 3, -1, 1), brake: v > target + 2 ? 0.6 : 0 };
+      var over = v - target;
+      return { throttle: throttle, steer: clamp(diff * 3, -1, 1), brake: over > 1 ? Math.min(1, over * 0.25) : 0, boost: target > 19 && Math.abs(diff) < 0.2 };
     }
 
     /* ============================================================
@@ -1239,7 +1302,7 @@
       var throttle = 0, steer = 0, brake = 0, hand = false, boost = false;
       var interactive = mode === '3d' && !panelOpen;
       if (ap) {
-        var c = apControl(dt); throttle = c.throttle; steer = c.steer; brake = c.brake;
+        var c = apControl(dt); throttle = c.throttle; steer = c.steer; brake = c.brake; boost = !!c.boost;
       } else if (interactive) {
         throttle = (keys.f ? 1 : 0) - (keys.b ? 1 : 0) - joy.y;
         steer = (keys.l ? 1 : 0) - (keys.r ? 1 : 0) - joy.x;
@@ -1291,8 +1354,8 @@
       var grounded = 0;
       for (var i = 0; i < 4; i++) {
         var w = vehicle.wheelInfos[i];
-        if (w.isInContact) grounded++;
-        if (w.isInContact && i >= 2 && ((ctl.hand && Math.abs(v) > 4) || (w.sliding && Math.abs(v) > 7))) {
+        var touching = w.raycastResult.hasHit; if (touching) grounded++;
+        if (touching && i >= 2 && ((ctl.hand && Math.abs(v) > 4) || (w.sliding && Math.abs(v) > 7))) {
           var hp = w.raycastResult.hitPointWorld; sparks.emit(hp.x, hp.y + 0.05, hp.z, 2, 2.5, 2.5);
         }
       }
@@ -1464,7 +1527,9 @@
         var pu = pulses[pI], P = pu.p; pu.t = (pu.t + dt * pu.speed) % 1; var tt = pu.dir > 0 ? pu.t : 1 - pu.t;
         pu.spr.position.set(P.ax + (P.bx - P.ax) * tt, P.ay + (P.by - P.ay) * tt + 0.25, P.az + (P.bz - P.az) * tt);
       }
-      sparks.update(dt);
+      sparks.update(dt); crashFx.update(dt);
+      /* paint flashes warm for a moment after a hit */
+      if (carFlash > 0) { carFlash = Math.max(0, carFlash - dt * 2.4); car.userData.paint.emissive.setRGB(carFlash * 0.9, carFlash * 0.32, carFlash * 0.22); }
       if (mode === '3d') { updateCamera(dt, false); updateHud(); drawMinimap(); sfx.engine(v, lastThrottle, true); }
       else { orbitCamera(clockT); sfx.engine(0, 0, false); }
       var i = 0;
@@ -1482,7 +1547,7 @@
         chassis: chassis, vehicle: vehicle, bots: bots, blocks: blocks, nodes: nodes, keys: keys, joy: joy,
         tick: function (n) { for (var i = 0; i < n; i++) update(1 / 60); },
         ap: function () { return ap; }, apStart: apStart, teleportTo: teleportTo, placeCar: placeCar, speed: carSpeed, heading: carHeading,
-        render: function () { renderer.render(scene, camera); }, camera: camera, renderer: renderer,
+        render: function () { renderer.render(scene, camera); }, camera: camera, renderer: renderer, crashFx: crashFx,
       };
     }
 
