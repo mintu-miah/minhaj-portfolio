@@ -924,13 +924,17 @@
       if (mode !== '3d') return;
       if (e.code === 'Escape') { if (qnOpen) toggleQuickNav(false); else if (panelOpen) closePanel(); else if (ap) apCancel(); return; }
       if (panelOpen) {
-        if (e.code === 'KeyE' && !e.repeat) closePanel();
-        return;   // leave arrows/space to scroll the panel
+        /* during the tour, W A S D take over: end the tour and drive */
+        if (tour && /^Key[WASD]$/.test(e.code)) { closePanel(true); apCancel(); canvas.focus({ preventScroll: true }); }
+        else {
+          if (e.code === 'KeyE' && !e.repeat) closePanel();
+          return;   // leave arrows/space to scroll the panel
+        }
       }
       var k = KEYMAP[e.code];
       if (k) {
         keys[k] = true; e.preventDefault();
-        if (k === 'f' || k === 'b' || k === 'l' || k === 'r') { markDriven(); if (ap) apCancel(); }
+        if (k === 'f' || k === 'b' || k === 'l' || k === 'r') { markDriven(); stopTour(); if (ap) apCancel(); }
         return;
       }
       if (e.repeat) return;
@@ -955,7 +959,7 @@
         try { zone.setPointerCapture(id); } catch (x) {}
         base.style.left = ox + 'px'; base.style.top = oy + 'px'; base.classList.add('on');
         knob.style.transform = 'translate(-50%,-50%)';
-        markDriven(); if (ap) apCancel(); e.preventDefault();
+        markDriven(); stopTour(); if (ap) apCancel(); e.preventDefault();
       });
       zone.addEventListener('pointermove', function (e) {
         if (e.pointerId !== id) return;
@@ -1018,7 +1022,12 @@
     var panel = $('panel'), panelInner = $('panel-inner');
     var panelOpen = false, panelId = null, lastFocus = null;
 
-    function openPanel(id) {
+    function setNextLabel(id) {
+      var next = NODE_DEFS[(defById[id].index + 1) % NODE_DEFS.length];
+      $('panel-next-stop').innerHTML = 'Drive to ' + next.label + ' <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>';
+    }
+    function openPanel(id, fromTour) {
+      if (!fromTour) stopTour();
       var def = defById[id], src = document.querySelector('section#' + id);
       if (!def || !src) return;
       var clone = src.cloneNode(true);
@@ -1027,8 +1036,7 @@
       panelInner.innerHTML = ''; while (clone.firstChild) panelInner.appendChild(clone.firstChild);
       panelInner.scrollTop = 0;
       $('panel-count').textContent = (def.index + 1) + ' / ' + NODE_DEFS.length;
-      var next = NODE_DEFS[(def.index + 1) % NODE_DEFS.length];
-      $('panel-next-stop').innerHTML = 'Drive to ' + next.label + ' <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>';
+      setNextLabel(id);
       if (!panelOpen) lastFocus = document.activeElement;
       panel.classList.add('open'); panel.setAttribute('aria-hidden', 'false');
       doc.classList.add('panel-open');
@@ -1039,6 +1047,7 @@
       $('panel-close').focus({ preventScroll: true });
     }
     function closePanel(silent) {
+      stopTour();
       if (!panelOpen) return;
       panel.classList.remove('open'); panel.setAttribute('aria-hidden', 'true');
       doc.classList.remove('panel-open');
@@ -1056,6 +1065,7 @@
     $('panel-next').addEventListener('click', function () { stepPanel(1); });
     /* "Drive to next": show the next section now and drive there behind the panel */
     $('panel-next-stop').addEventListener('click', function () {
+      if (tour) { if (tour.i >= NODE_DEFS.length - 1) { stopTour(); closePanel(); } else tourGo(tour.i + 1); return; }
       stepPanel(1);
     });
 
@@ -1063,8 +1073,40 @@
       if (panelOpen) { closePanel(); return; }
       var near = nearestNode(); if (near) openPanel(near);
     }
-    /* the tour shows each section straight away and drives there behind the panel */
-    function startTour() { openPanel('about'); apStart('about', false); }
+    /* ---------- guided tour: runs by itself through all six chips ----------
+       Shows each section straight away, drives there behind the panel,
+       waits TOUR_DWELL seconds (paused while the pointer is over the panel),
+       then moves on. Steering, closing the panel or picking a section stops it. */
+    var TOUR_DWELL = 8, tour = null;
+    function startTour() { tour = { i: 0, wait: TOUR_DWELL, hold: false }; tourGo(0); }
+    function tourGo(i) {
+      tour.i = i; tour.wait = TOUR_DWELL;
+      var id = NODE_DEFS[i].id;
+      openPanel(id, true); apStart(id, false);
+      tourLabel();
+    }
+    function stopTour() {
+      if (!tour) return;
+      tour = null; panel.style.removeProperty('--tour-p'); doc.classList.remove('touring');
+      if (panelOpen) setNextLabel(panelId);
+    }
+    function tourLabel() {
+      doc.classList.add('touring');
+      var last = tour.i >= NODE_DEFS.length - 1;
+      $('panel-next-stop').innerHTML = last ? 'End tour' : 'Skip to ' + NODE_DEFS[tour.i + 1].label + ' <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>';
+    }
+    function tourTick(dt) {
+      if (!tour) return;
+      if (ap || !panelOpen) return;                 /* still driving there */
+      if (!tour.hold) tour.wait -= dt;
+      panel.style.setProperty('--tour-p', String(clamp(1 - tour.wait / TOUR_DWELL, 0, 1)));
+      if (tour.wait <= 0) {
+        if (tour.i >= NODE_DEFS.length - 1) stopTour();
+        else tourGo(tour.i + 1);
+      }
+    }
+    panel.addEventListener('mouseenter', function () { if (tour) tour.hold = true; });
+    panel.addEventListener('mouseleave', function () { if (tour) tour.hold = false; });
 
     var qnMenu = $('quicknav-menu'), qnBtn = $('quicknav-btn'), qnOpen = false;
     NODE_DEFS.forEach(function (def, i) {
@@ -1106,7 +1148,7 @@
       cam.yaw = heading; cam.orbitYaw = 0; cam.orbitPitch = 0;
       syncCar(0); updateCamera(0, true);
     }
-    function resetCar() { apCancel(); closePanel(true); placeCar(SPAWN.x, 1.4, SPAWN.z, SPAWN.heading); }
+    function resetCar() { stopTour(); apCancel(); closePanel(true); placeCar(SPAWN.x, 1.4, SPAWN.z, SPAWN.heading); }
 
     function arrivalPoint(id, fromId) {
       /* parked on the chip's ring, facing along it (ccw), on the side facing fromId */
@@ -1447,7 +1489,8 @@
     }
     function updateHud() {
       var near = nearestNode();
-      if (ap) setStatus('Autopilot to ' + defById[ap.target].label + (panelOpen ? '' : ' · steer to take over'), true);
+      if (tour) setStatus('Tour ' + (tour.i + 1) + ' of ' + NODE_DEFS.length + ' · ' + NODE_DEFS[tour.i].label + (tour.hold ? ' · paused' : '') + ' · W A S D to drive', true);
+      else if (ap) setStatus('Autopilot to ' + defById[ap.target].label + (panelOpen ? '' : ' · steer to take over'), true);
       else if (panelOpen) setStatus('Reading ' + defById[panelId].label, true);
       else setStatus(near ? defById[near].label + ' is in range' : 'Free driving', !!near);
       var key = (near && !panelOpen && !ap) ? near : '';
@@ -1530,6 +1573,7 @@
       sparks.update(dt); crashFx.update(dt);
       /* paint flashes warm for a moment after a hit */
       if (carFlash > 0) { carFlash = Math.max(0, carFlash - dt * 2.4); car.userData.paint.emissive.setRGB(carFlash * 0.9, carFlash * 0.32, carFlash * 0.22); }
+      tourTick(dt);
       if (mode === '3d') { updateCamera(dt, false); updateHud(); drawMinimap(); sfx.engine(v, lastThrottle, true); }
       else { orbitCamera(clockT); sfx.engine(0, 0, false); }
       var i = 0;

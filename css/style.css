@@ -133,6 +133,9 @@ html.autopilot #hud-status .dot{animation:live 1.6s var(--ease) infinite;}
 #panel-inner h2{font-size:28px;line-height:36px;}
 #panel-foot{flex:none;padding:16px 28px calc(16px + var(--safe-b));border-top:1px solid var(--line);}
 #panel-foot .btn{width:100%;}
+/* tour countdown to the next stop */
+#panel-foot{position:relative;}
+html.touring #panel-foot::before{content:'';position:absolute;left:0;top:-1px;height:2px;width:calc(var(--tour-p,0) * 100%);background:var(--accent);}
 
 /* touch joystick */
 #joy-zone{position:fixed;left:0;bottom:0;width:55%;height:55%;z-index:31;display:none;touch-action:none;}
