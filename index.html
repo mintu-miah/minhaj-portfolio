@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Minhaj Morshed Chowdhury — Software engineer and AI/ML researcher</title>
+<meta name="description" content="Portfolio of Minhaj Morshed Chowdhury: software engineer working across enterprise applications, business intelligence and published AI/ML research. Drive an interactive 3D circuit board or read the classic page.">
+<meta name="author" content="Minhaj Morshed Chowdhury">
+<meta name="theme-color" content="#0f1011">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Minhaj Morshed Chowdhury — Portfolio">
+<meta property="og:description" content="Software engineer and published AI/ML researcher. Drive around an interactive circuit board, or read the classic version.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='14' y='14' width='36' height='36' rx='5' fill='%23161718' stroke='%23d9a066' stroke-width='4'/%3E%3Cpath d='M22 6v8M32 6v8M42 6v8M22 50v8M32 50v8M42 50v8M6 22h8M6 32h8M6 42h8M50 22h8M50 32h8M50 42h8' stroke='%23d9a066' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<link rel="stylesheet" href="css/style.css">
+<script>
+  /* Decide the starting view before first paint to avoid a flash. */
+  (function(){
+    var d = document.documentElement;
+    d.classList.add('js');
+    d.classList.add(/[?&]view=classic\b/.test(location.search) ? 'mode-classic' : 'mode-intro');
+  })();
+</script>
+</head>
+<body>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<!-- ============================================================
+     3D WORLD (decorative layer — all content lives in #classic)
+     ============================================================ -->
+<div id="board">
+  <canvas id="scene" tabindex="-1" aria-label="Interactive 3D circuit board. Use the classic view for a text version." role="img"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+
+  <header id="hud-top">
+    <div id="hud-brand">
+      <div class="name">Minhaj Morshed Chowdhury</div>
+      <div class="role">Software engineer · AI/ML researcher</div>
+      <div id="hud-status" aria-live="polite"><span class="dot"></span><span id="hud-status-text">Free driving</span></div>
+    </div>
+    <nav id="hud-links" aria-label="Profiles and settings">
+      <a href="mailto:minhajmorshedchowdhury@gmail.com" title="Email" aria-label="Email"><i class="fa-solid fa-envelope" aria-hidden="true"></i></a>
+      <a href="https://github.com/mintu-miah" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub"><i class="fa-brands fa-github" aria-hidden="true"></i></a>
+      <a href="https://linkedin.com/in/minhaj-morshed-chowdhury" target="_blank" rel="noopener" title="LinkedIn" aria-label="LinkedIn"><i class="fa-brands fa-linkedin-in" aria-hidden="true"></i></a>
+      <button type="button" class="hud-icon-btn" id="sound-btn" data-action="sound" aria-pressed="true" title="Mute (M)" aria-label="Sound"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></button>
+      <button type="button" class="hud-text-btn" data-action="classic" title="Switch to the classic, scrollable page"><i class="fa-solid fa-file-lines" aria-hidden="true"></i><span>Classic view</span></button>
+    </nav>
+  </header>
+
+  <div id="minimap-wrap" aria-hidden="true"><canvas id="minimap" width="140" height="140"></canvas><div id="minimap-label">Map</div></div>
+
+  <button type="button" id="interact-prompt" tabindex="-1"><kbd>E</kbd><span id="interact-text">Open</span></button>
+
+  <div id="hud-bottom">
+    <div class="hud-actions">
+      <div class="qn-wrap">
+        <button type="button" id="quicknav-btn" aria-expanded="false" aria-controls="quicknav-menu"><i class="fa-solid fa-location-arrow" aria-hidden="true"></i> Autopilot</button>
+        <div id="quicknav-menu" role="menu" aria-label="Drive to a section"></div>
+      </div>
+      <button type="button" class="hud-pill" data-action="tour" title="Guided tour (T)"><i class="fa-solid fa-route" aria-hidden="true"></i> Tour</button>
+    </div>
+    <div id="controls-hint">
+      <span><kbd>W A S D</kbd> drive</span>
+      <span><kbd>Shift</kbd> boost</span>
+      <span><kbd>Space</kbd> drift</span>
+      <span><kbd>E</kbd> open</span>
+      <span><kbd>1–6</kbd> autopilot</span>
+      <span><kbd>R</kbd> reset</span>
+      <span><kbd>Drag</kbd> look</span>
+    </div>
+  </div>
+
+  <div id="joy-zone" aria-hidden="true"><div id="joy-base"><div id="joy-knob"></div></div><div id="joy-hint">Drag here to drive</div></div>
+
+  <aside id="panel" role="dialog" aria-modal="false" aria-labelledby="panel-title" aria-hidden="true">
+    <div id="panel-head">
+      <button type="button" id="panel-prev" class="icon-btn" aria-label="Previous section"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+      <span id="panel-count">1 / 6</span>
+      <button type="button" id="panel-next" class="icon-btn" aria-label="Next section"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+      <button type="button" id="panel-close" class="icon-btn" aria-label="Close panel (Esc)"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div id="panel-inner"></div>
+    <div id="panel-foot"><button type="button" id="panel-next-stop" class="btn btn-primary">Drive to next</button></div>
+  </aside>
+</div>
+
+<!-- ============================================================
+     INTRO
+     ============================================================ -->
+<div id="intro" role="dialog" aria-labelledby="intro-name">
+  <div class="intro-card">
+    <p class="intro-kicker">Portfolio</p>
+    <h1 id="intro-name">Minhaj Morshed Chowdhury</h1>
+    <p class="intro-role">Software engineer and published AI/ML researcher in Dhaka, Bangladesh</p>
+    <div class="boot" aria-hidden="true"><div id="bar-wrap"><div id="bar"></div></div><span id="boot-text">Loading the board</span></div>
+    <div class="intro-actions">
+      <button type="button" class="btn btn-primary" data-action="drive" id="drive-btn"><i class="fa-solid fa-car-side" aria-hidden="true"></i> Drive the board <kbd>Enter</kbd></button>
+      <button type="button" class="btn btn-ghost" data-action="classic"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Classic view <kbd>C</kbd></button>
+    </div>
+    <p class="intro-hint">Each section is a chip on a circuit board. Drive to one to open it, or let autopilot take you. Hit the two jumps, knock over the skill blocks and look out for the rover bots. Sound is on.</p>
+  </div>
+</div>
+
+<!-- ============================================================
+     CLASSIC VIEW — the canonical, accessible content.
+     ============================================================ -->
+<div id="classic">
+  <div id="classic-notice" class="notice" hidden>
+    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+    <span id="classic-notice-text"></span>
+    <button type="button" class="icon-btn" aria-label="Dismiss" data-action="dismiss-notice"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+  </div>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>Minhaj Morshed Chowdhury</a>
+      <nav class="site-nav" aria-label="Sections">
+        <a href="#about">About</a>
+        <a href="#research">Research</a>
+        <a href="#projects">Projects</a>
+        <a href="#experience">Experience</a>
+        <a href="#skills">Skills</a>
+        <a href="#contact">Contact</a>
+      </nav>
+      <button type="button" class="btn btn-small" data-action="drive" id="launch-3d"><i class="fa-solid fa-car-side" aria-hidden="true"></i> Drive the board</button>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+
+    <section class="hero" id="top" aria-labelledby="hero-name">
+      <div class="hero-text">
+        <p class="hero-kicker">Software engineer · Business intelligence · AI/ML research</p>
+        <h1 id="hero-name">Minhaj Morshed Chowdhury</h1>
+        <p class="hero-lede">I turn business requirements into working software at A-One Polymer, and I publish research on trustworthy machine learning.</p>
+        <div class="hero-links">
+          <a class="btn btn-primary" href="#contact">Get in touch</a>
+          <a class="btn" href="Minhaj_CV.pdf" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i> Download CV</a>
+        </div>
+      </div>
+      <figure class="hero-board">
+        <img src="assets/board.jpg" width="1500" height="634" alt="This portfolio as a 3D circuit board: six chips, one per section, joined by copper traces, with a small car, two jump ramps and rover bots">
+        <figcaption>
+          <span>Every section is also a chip on a circuit board you can drive around</span>
+          <button type="button" class="btn btn-light" data-action="drive"><i class="fa-solid fa-car-side" aria-hidden="true"></i> Drive the board</button>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="about" class="node-section" aria-labelledby="about-h">
+      <header class="sec-head">
+        <p class="ref">U1</p>
+        <h2 id="about-h">About</h2>
+        <p class="sub">Engineer, analyst and researcher</p>
+      </header>
+      <div class="sec-body">
+      <div class="prose">
+        <p>I'm a technology-driven software engineer with experience in software engineering, business analysis, business intelligence and process automation. Day to day I work on requirements analysis, stakeholder collaboration, data-driven decision-making and enterprise application development.</p>
+        <p>I'm also a published researcher in artificial intelligence and machine learning, with work on trust-aware retrieval-augmented generation and alignment-free phylogenetics.</p>
+      </div>
+      <div class="stat-row">
+        <div class="stat"><b>3.57</b><span>CGPA, B.Sc. in CSE</span></div>
+        <div class="stat"><b>2</b><span>Published papers</span></div>
+        <div class="stat"><b>7.5</b><span>IELTS, March 2026</span></div>
+        <div class="stat"><b>5.00</b><span>HSC and SSC GPA</span></div>
+      </div>
+      <h3 class="group-title">Education</h3>
+      <div class="card"><h4>B.Sc. in Computer Science</h4><div class="meta">Notre Dame University Bangladesh · Jan 2022 – Dec 2025 · CGPA 3.57 / 4.00</div>
+        <p>Coursework: Computer Architecture, Algorithms, Theory of Computation, Data Structures, DBMS, Discrete Mathematics, Operating Systems, OOP.</p></div>
+      <div class="card"><h4>Higher Secondary Certificate (HSC)</h4><div class="meta">Willes Little Flower School and College · 2018 – 2020 · GPA 5.00 / 5.00</div></div>
+      <div class="card"><h4>Secondary School Certificate (SSC)</h4><div class="meta">Willes Little Flower School and College · 2018 · GPA 5.00 / 5.00</div></div>
+      <h3 class="group-title">Languages</h3>
+      <ul class="tag-row"><li class="tag">Bengali · Native</li><li class="tag">English · Fluent (IELTS 7.5)</li><li class="tag">German · Beginner</li></ul>
+      <p class="only-3d tip">Copper traces lead to the other five chips. Follow them, press <kbd>1</kbd>–<kbd>6</kbd> for autopilot or <kbd>T</kbd> for the guided tour.</p>
+      </div>
+    </section>
+
+    <section id="research" class="node-section" aria-labelledby="research-h">
+      <header class="sec-head">
+        <p class="ref">U2</p>
+        <h2 id="research-h">Research</h2>
+        <p class="sub">Peer-reviewed publications and ongoing work</p>
+      </header>
+      <div class="sec-body">
+      <h3 class="group-title">Published</h3>
+      <article class="card paper">
+        <span class="cite" aria-hidden="true">[1]</span>
+        <p class="venue">ICCIT 2025 · Cox’s Bazar</p>
+        <h4>Temperature-Diverse Agreement Fusion for Trust-Aware RAG: Novel Ensemble and Chunking Strategies</h4>
+        <p class="authors">A. P. Chowdhury, <b>M. M. Chowdhury</b>, M. R. Karim, A. H. M. S. Islam</p>
+        <p>Ensembling retrieval-augmented generation outputs across sampling temperatures, plus new chunking strategies, to produce higher-trust answers.</p>
+        <p class="meta">28th International Conference on Computer and Information Technology, pp. 1124–1129</p>
+        <a class="doi" href="https://doi.org/10.1109/ICCIT68739.2025.11491739" target="_blank" rel="noopener">doi:10.1109/ICCIT68739.2025.11491739 <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+      </article>
+      <article class="card paper">
+        <span class="cite" aria-hidden="true">[2]</span>
+        <p class="venue">ICBB 2025 · 21 December 2025</p>
+        <h4>Integrating Machine Learning and Scaling Strategies for Accurate K-Mer Based Alignment-Free Phylogenetics</h4>
+        <p class="authors">A. Islam, <b>M. M. Chowdhury</b>, S. T. S. Prome, R. Islam, N. Tabassum</p>
+        <p>Machine-learning and scaling strategies for accurate, alignment-free phylogenetic analysis based on k-mer features.</p>
+        <p class="meta">9th International Conference on Computational Biology and Bioinformatics, pp. 37–42</p>
+        <a class="doi" href="https://doi.org/10.1145/3789938.3789947" target="_blank" rel="noopener">doi:10.1145/3789938.3789947 <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+      </article>
+      <h3 class="group-title">In progress</h3>
+      <div class="card"><h4>Bengali Legal Document NLP</h4><div class="meta">Undergraduate thesis</div>
+        <p>A pipeline for translating and simplifying Bengali legal text, fine-tuning NLLB-200 with LoRA.</p></div>
+      </div>
+    </section>
+
+    <section id="projects" class="node-section" aria-labelledby="projects-h">
+      <header class="sec-head">
+        <p class="ref">U3</p>
+        <h2 id="projects-h">Projects</h2>
+        <p class="sub">Things I've built</p>
+      </header>
+      <div class="sec-body">
+      <div class="card-grid">
+        <div class="card"><h4>Traffic signal control with Arduino and YOLO</h4><div class="meta">Computer vision · Embedded</div>
+          <p>Integrated YOLOv8 vehicle detection with an Arduino UNO to automate traffic signal control based on real-time visual input.</p>
+          <ul class="tag-row mini"><li class="tag">Python</li><li class="tag">YOLOv8</li><li class="tag">Arduino</li><li class="tag">Computer Vision</li></ul></div>
+        <div class="card"><h4>Traffic Sign Recognizer</h4><div class="meta">Deep learning</div>
+          <p>A TensorFlow-based traffic sign classifier in Python, reaching 99.33% classification accuracy.</p>
+          <ul class="tag-row mini"><li class="tag">TensorFlow</li><li class="tag">Python</li><li class="tag">CNN</li></ul></div>
+        <div class="card"><h4>DoomDom</h4><div class="meta">Multiplayer game</div>
+          <p>A multiplayer fighting game in Java using socket programming and multithreading for real-time combat.</p>
+          <ul class="tag-row mini"><li class="tag">Java</li><li class="tag">Sockets</li><li class="tag">Multithreading</li></ul></div>
+        <a class="card card-link" href="https://github.com/mintu-miah" target="_blank" rel="noopener"><h4>More on GitHub <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></h4><div class="meta">github.com/mintu-miah</div>
+          <p>Web applications, embedded systems and algorithm implementations.</p></a>
+      </div>
+      </div>
+    </section>
+
+    <section id="experience" class="node-section" aria-labelledby="experience-h">
+      <header class="sec-head">
+        <p class="ref">U4</p>
+        <h2 id="experience-h">Experience</h2>
+        <p class="sub">Where I've worked</p>
+      </header>
+      <div class="sec-body">
+      <ol class="timeline">
+        <li class="tl-item">
+          <div class="tl-dot now" aria-hidden="true"></div>
+          <div class="card">
+            <h4>Junior Software Engineer</h4>
+            <div class="meta">A-One Polymer Ltd. · Growth Analytics · Feb 2026 – present</div>
+            <p class="lead-line">Sole owner of <b>A1 Drishti</b>, the company's sales ecosystem: I develop and maintain the whole platform for retail sales and field force management.</p>
+            <ul class="bullets">
+              <li>Analyze business requirements and translate operational needs into functional and technical solutions.</li>
+              <li>Develop and maintain enterprise applications for sales force automation, field operations and business process optimization.</li>
+              <li>Run sales performance analysis, KPI monitoring, variance analysis and management reporting to support strategic decisions.</li>
+              <li>Contribute to enterprise business intelligence solutions, data integration and analytical reporting.</li>
+              <li>Work with cross-functional stakeholders on requirements, implementation, issue resolution and operational improvements.</li>
+              <li>Build APIs, database queries and automated workflows that improve operational efficiency and data integrity.</li>
+              <li>Support implementation, system deployments, application maintenance and production troubleshooting.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="tl-item">
+          <div class="tl-dot" aria-hidden="true"></div>
+          <div class="card">
+            <h4>Software Engineering Intern</h4>
+            <div class="meta">Anwar Galvanizing Ltd. · Business Operations and Development · Oct 2025 – Feb 2026</div>
+            <p>Supported software development within the business operations and development department.</p>
+          </div>
+        </li>
+        <li class="tl-item">
+          <div class="tl-dot" aria-hidden="true"></div>
+          <div class="card">
+            <h4>Secretary (Technology)</h4>
+            <div class="meta">NDUB Computer Club · 2023 – 2025</div>
+            <ul class="bullets">
+              <li>Organized multiple coding workshops and hackathons at university level.</li>
+              <li>Active participant in programming contests and tech seminars.</li>
+            </ul>
+          </div>
+        </li>
+      </ol>
+      </div>
+    </section>
+
+    <section id="skills" class="node-section" aria-labelledby="skills-h">
+      <header class="sec-head">
+        <p class="ref">U5</p>
+        <h2 id="skills-h">Skills</h2>
+        <p class="sub">Analysis, data, languages, tools and hardware</p>
+      </header>
+      <div class="sec-body">
+      <h3 class="group-title">Business and project analysis</h3>
+      <ul class="tag-row"><li class="tag">Requirements Analysis</li><li class="tag">Business Process Analysis</li><li class="tag">Stakeholder Collaboration</li><li class="tag">Project Implementation</li><li class="tag">Issue Resolution</li></ul>
+      <h3 class="group-title">Data and business intelligence</h3>
+      <ul class="tag-row"><li class="tag">Excel</li><li class="tag">SQL</li><li class="tag">KPI Monitoring</li><li class="tag">Variance Analysis</li><li class="tag">Data Validation</li><li class="tag">Management Reporting</li></ul>
+      <h3 class="group-title">Programming languages</h3>
+      <ul class="tag-row"><li class="tag">Python</li><li class="tag">Java</li><li class="tag">C++</li><li class="tag">C</li><li class="tag">JavaScript</li><li class="tag">PHP</li><li class="tag">SQL</li><li class="tag">C#</li></ul>
+      <h3 class="group-title">Frameworks and libraries</h3>
+      <ul class="tag-row"><li class="tag">TensorFlow</li><li class="tag">OpenCV</li><li class="tag">ReactJS</li><li class="tag">NextJS</li><li class="tag">.NET</li><li class="tag">Jupyter</li><li class="tag">XAMPP</li></ul>
+      <h3 class="group-title">Databases</h3>
+      <ul class="tag-row"><li class="tag">MySQL</li><li class="tag">PostgreSQL</li><li class="tag">SQL Server</li><li class="tag">MongoDB</li></ul>
+      <h3 class="group-title">Hardware and networking</h3>
+      <ul class="tag-row"><li class="tag">Arduino</li><li class="tag">Raspberry Pi</li><li class="tag">IoT Protocols</li><li class="tag">Cisco Packet Tracer</li></ul>
+      <h3 class="group-title">Development tools</h3>
+      <ul class="tag-row"><li class="tag">Git</li><li class="tag">Docker</li><li class="tag">VS Code</li><li class="tag">IntelliJ IDEA</li><li class="tag">PyCharm</li></ul>
+      <h3 class="group-title">Achievements</h3>
+      <div class="card"><h4>Runner-up</h4><div class="meta">NDUB Intra-Department Programming Contest · 2022</div></div>
+      <div class="card"><h4>2nd Runner-up</h4><div class="meta">NDUBCC Project Show · 2024</div></div>
+      </div>
+    </section>
+
+    <section id="contact" class="node-section" aria-labelledby="contact-h">
+      <header class="sec-head">
+        <p class="ref">U6</p>
+        <h2 id="contact-h">Contact</h2>
+        <p class="sub">Email is the quickest way to reach me</p>
+      </header>
+      <div class="sec-body">
+      <ul class="contact-list">
+        <li><a class="contact-row" href="mailto:minhajmorshedchowdhury@gmail.com"><i class="fa-solid fa-envelope" aria-hidden="true"></i>minhajmorshedchowdhury@gmail.com</a></li>
+        <li><a class="contact-row" href="tel:+8801731258308"><i class="fa-solid fa-phone" aria-hidden="true"></i>+880 1731 258308</a></li>
+        <li><a class="contact-row" href="https://linkedin.com/in/minhaj-morshed-chowdhury" target="_blank" rel="noopener"><i class="fa-brands fa-linkedin-in" aria-hidden="true"></i>linkedin.com/in/minhaj-morshed-chowdhury</a></li>
+        <li><a class="contact-row" href="https://github.com/mintu-miah" target="_blank" rel="noopener"><i class="fa-brands fa-github" aria-hidden="true"></i>github.com/mintu-miah</a></li>
+        <li><a class="contact-row" href="Minhaj_CV.pdf" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i>Download CV (PDF)</a></li>
+        <li><span class="contact-row"><i class="fa-solid fa-location-dot" aria-hidden="true"></i>Dhaka, Bangladesh</span></li>
+      </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">© <span id="year">2026</span> Minhaj Morshed Chowdhury · Built with Three.js and cannon.js · <a href="https://github.com/mintu-miah">GitHub</a> · <a href="https://linkedin.com/in/minhaj-morshed-chowdhury">LinkedIn</a></div>
+  </footer>
+</div>
+
+<noscript><style>#board,#intro{display:none!important}</style></noscript>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
