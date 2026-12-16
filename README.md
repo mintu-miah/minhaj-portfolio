@@ -57,15 +57,21 @@ Opening `index.html` directly also works in most browsers.
 
 Edit the `<section id="...">` blocks inside `#classic` in `index.html`. The 3D panel for each node copies that section's markup. Node positions, colours and icons are in `NODE_DEFS` at the top of `js/main.js`.
 
-Switching sounds: near the top of the audio block there is a setting:
+### Engine sound
+
+The car sound is synthesized in the `sfx` block of `js/main.js`. Near the top of that block there is a setting:
+
+```js
 var ENGINE_SOUND = 'combustion'; // or 'electric'
-Change it to 'electric' to get the hum back.
+```
 
-To adjust the sound:
+Change it to `'electric'` to get the EV-style hum instead.
 
-- Deeper or higher pitch: change 34 + s \* 3.4 in buildCombustion.
-- More or less growl: change the _ 3 in the Math.tanh line, or th _ 2.2.
-- Stronger or weaker chug: change the 0.35 on pulse.
+To adjust the combustion sound (in `buildCombustion`):
+
+- Deeper or higher pitch: change `34 + s * 3.4`.
+- More or less growl: change the `* 3` in the `Math.tanh` line, or `th * 2.2`.
+- Stronger or weaker chug: change the `0.35` on `pulse`.
 
 ### Debugging
 
