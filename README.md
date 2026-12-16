@@ -2,7 +2,7 @@
 
 An interactive portfolio: drive a small car around a 3D circuit board and stop at each glowing chip to open a section (About, Research, Projects, Experience, Skills, Contact). There's also a plain, scrollable **classic view** that works on any device, with or without JavaScript or WebGL.
 
-**Live site:** https://mintu-miah.github.io/minhaj-portfolio/
+**Live site:** https://mintu-miah.github.io/
 
 ## Features
 
