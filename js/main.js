@@ -793,18 +793,64 @@
        AUDIO — synthesized engine + small effects (no files)
        ============================================================ */
     var sfx = (function () {
-      var ctx = null, master, eng1, eng2, engGain, filter;
+      /* car sound preset: 'combustion' (throaty engine) or 'electric' (EV hum) */
+      var ENGINE_SOUND = 'combustion';
+      var ctx = null, master, engGain, filter, setEngine;
       var on = true;
       try { on = localStorage.getItem('portfolio-sound') !== 'off'; } catch (e) {}
+      function osc(type, freq, dest, vol) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = type; o.frequency.value = freq; g.gain.value = vol;
+        o.connect(g); g.connect(dest); o.start();
+        return { o: o, g: g };
+      }
+      /* electric hum: a triangle motor tone, an octave sine for body, and a thin
+         high whine that comes in with throttle; a slow LFO adds a little waver */
+      function buildElectric() {
+        filter.Q.value = 1.5;
+        var m1 = osc('triangle', 90, engGain, 1), m2 = osc('sine', 181, engGain, 0.5), wh = osc('sine', 360, engGain, 0);
+        var lfo = osc('sine', 5.5, m1.o.frequency, 2.5); lfo.g.connect(m2.o.frequency);
+        return function (t, s, th, active) {
+          var f = 90 + s * 22 + th * 25;                 /* ~90 Hz idle, ~700 Hz flat out */
+          m1.o.frequency.setTargetAtTime(f, t, 0.1);
+          m2.o.frequency.setTargetAtTime(f * 2.01, t, 0.1);
+          wh.o.frequency.setTargetAtTime(f * 4, t, 0.1);
+          wh.g.gain.setTargetAtTime(0.04 + th * 0.12 + Math.min(0.1, s * 0.004), t, 0.15);
+          filter.frequency.setTargetAtTime(700 + s * 90 + th * 600, t, 0.1);
+          engGain.gain.setTargetAtTime(active ? 0.02 + Math.min(0.06, s * 0.0025 + th * 0.03) : 0, t, 0.12);
+        };
+      }
+      /* combustion: detuned sawtooths plus a square sub-octave, chopped by a
+         tremolo at half the firing rate (the cylinder "chug"), pushed through soft
+         distortion for growl and a resonant lowpass for the throaty exhaust tone */
+      function buildCombustion() {
+        filter.Q.value = 4;
+        var shaper = ctx.createWaveShaper(), curve = new Float32Array(1024);
+        for (var i = 0; i < curve.length; i++) { var x = i / 512 - 1; curve[i] = Math.tanh(x * 3); }
+        shaper.curve = curve; shaper.oversample = '2x'; shaper.connect(engGain);
+        var drive = ctx.createGain(); drive.gain.value = 0.8; drive.connect(shaper);
+        var chop = ctx.createGain(); chop.gain.value = 0.65; chop.connect(drive);
+        var c1 = osc('sawtooth', 34, chop, 0.6), c2 = osc('sawtooth', 34.4, chop, 0.5), sub = osc('square', 17, chop, 0.45);
+        var pulse = osc('sine', 17, chop.gain, 0.35);
+        return function (t, s, th, active) {
+          var f = 34 + s * 3.4 + th * 14;                /* ~34 Hz idle rumble, ~140 Hz flat out */
+          c1.o.frequency.setTargetAtTime(f, t, 0.07);
+          c2.o.frequency.setTargetAtTime(f * 1.012, t, 0.07);
+          sub.o.frequency.setTargetAtTime(f * 0.5, t, 0.07);
+          pulse.o.frequency.setTargetAtTime(f * 0.5, t, 0.07);
+          drive.gain.setTargetAtTime(0.8 + th * 2.2, t, 0.08);    /* more growl on the gas */
+          filter.frequency.setTargetAtTime(220 + s * 28 + th * 650, t, 0.09);
+          engGain.gain.setTargetAtTime(active ? 0.03 + Math.min(0.08, s * 0.003 + th * 0.04) : 0, t, 0.12);
+        };
+      }
       function init() {
         if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
         var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
         ctx = new AC();
         master = ctx.createGain(); master.gain.value = on ? 0.6 : 0; master.connect(ctx.destination);
-        filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 500; filter.connect(master);
+        filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 400; filter.connect(master);
         engGain = ctx.createGain(); engGain.gain.value = 0; engGain.connect(filter);
-        eng1 = ctx.createOscillator(); eng1.type = 'sawtooth'; eng1.frequency.value = 45; eng1.connect(engGain); eng1.start();
-        eng2 = ctx.createOscillator(); eng2.type = 'square'; eng2.frequency.value = 46; var g2 = ctx.createGain(); g2.gain.value = 0.4; eng2.connect(g2); g2.connect(engGain); eng2.start();
+        setEngine = ENGINE_SOUND === 'electric' ? buildElectric() : buildCombustion();
       }
       function tone(f0, f1, dur, type, vol) {
         if (!ctx || !on) return;
@@ -824,11 +870,7 @@
         },
         engine: function (speed, throttle, active) {
           if (!ctx) return;
-          var t = ctx.currentTime, s = Math.abs(speed);
-          eng1.frequency.setTargetAtTime(42 + s * 4.2 + throttle * 12, t, 0.08);
-          eng2.frequency.setTargetAtTime(43 + s * 4.25 + throttle * 12, t, 0.08);
-          filter.frequency.setTargetAtTime(260 + s * 45 + throttle * 300, t, 0.1);
-          engGain.gain.setTargetAtTime(active ? 0.025 + Math.min(0.09, s * 0.004 + throttle * 0.05) : 0, t, 0.12);
+          setEngine(ctx.currentTime, Math.abs(speed), Math.abs(throttle), active);
         },
         bounce: function () { tone(180, 720, 0.35, 'sine', 0.2); },
         chirp: function () { tone(1200, 500, 0.12, 'square', 0.06); setTimeout(function () { tone(900, 1500, 0.1, 'square', 0.05); }, 90); },

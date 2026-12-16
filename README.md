@@ -17,17 +17,17 @@ An interactive portfolio: drive a small car around a 3D circuit board and stop a
 
 ## Controls
 
-| Action | Keyboard / mouse | Touch |
-|---|---|---|
-| Drive | `W A S D` / arrow keys | Drag on the left half of the screen |
-| Boost / drift | `Shift` / `Space` | — |
-| Open nearby section | `E` or `Enter`, or click a chip | Tap the prompt |
-| Autopilot to a section | `1`–`6`, **Autopilot** menu, or click a chip | Autopilot menu |
-| Teleport to a section | `Shift` + `1`–`6` | — |
-| Guided tour | `T` or **Tour** | Tour |
-| Look around / zoom | Drag / mouse wheel | Drag on the right half |
-| Reset car / mute | `R` / `M` | — |
-| Close panel | `Esc` | ✕ |
+| Action                 | Keyboard / mouse                             | Touch                               |
+| ---------------------- | -------------------------------------------- | ----------------------------------- |
+| Drive                  | `W A S D` / arrow keys                       | Drag on the left half of the screen |
+| Boost / drift          | `Shift` / `Space`                            | —                                   |
+| Open nearby section    | `E` or `Enter`, or click a chip              | Tap the prompt                      |
+| Autopilot to a section | `1`–`6`, **Autopilot** menu, or click a chip | Autopilot menu                      |
+| Teleport to a section  | `Shift` + `1`–`6`                            | —                                   |
+| Guided tour            | `T` or **Tour**                              | Tour                                |
+| Look around / zoom     | Drag / mouse wheel                           | Drag on the right half              |
+| Reset car / mute       | `R` / `M`                                    | —                                   |
+| Close panel            | `Esc`                                        | ✕                                   |
 
 ## Run locally
 
@@ -56,6 +56,16 @@ Opening `index.html` directly also works in most browsers.
 ### Editing content
 
 Edit the `<section id="...">` blocks inside `#classic` in `index.html`. The 3D panel for each node copies that section's markup. Node positions, colours and icons are in `NODE_DEFS` at the top of `js/main.js`.
+
+Switching sounds: near the top of the audio block there is a setting:
+var ENGINE_SOUND = 'combustion'; // or 'electric'
+Change it to 'electric' to get the hum back.
+
+To adjust the sound:
+
+- Deeper or higher pitch: change 34 + s \* 3.4 in buildCombustion.
+- More or less growl: change the _ 3 in the Math.tanh line, or th _ 2.2.
+- Stronger or weaker chug: change the 0.35 on pulse.
 
 ### Debugging
 
